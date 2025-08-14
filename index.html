@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Supplier App + Google Drive (Persistent Login)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+    * { box-sizing: border-box; }
+    body { 
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        margin: 0; 
+        display: flex; 
+        background: #f8f9fa;
+        min-height: 100vh;
+    }
+    
+    .sidebar { 
+        width: 280px; 
+        padding: 20px; 
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+    }
+    
+    .sidebar h3 {
+        margin-top: 0;
+        font-size: 24px;
+        font-weight: 600;
+        text-align: center;
+        margin-bottom: 25px;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    
+    .google-auth-section {
+        margin-bottom: 20px;
+        padding: 15px;
+        background: rgba(255,255,255,0.1);
+        border-radius: 10px;
+        text-align: center;
+        border: 1px solid rgba(255,255,255,0.2);
+    }
+    
+    .google-signin-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 12px;
+        background: white;
+        color: #757575;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        margin-bottom: 10px;
+    }
+    
+    .google-signin-btn:hover {
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        transform: translateY(-1px);
+    }
+    
+    .google-signin-btn svg {
+        margin-right: 8px;
+    }
+    
+    .user-info {
+        display: none;
+        text-align: center;
+        margin-bottom: 15px;
+    }
+    
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        margin: 0 auto 8px;
+        display: block;
+    }
+    
+    .user-name {
+        font-size: 14px;
+        font-weight: 500;
+        margin-bottom: 5px;
+    }
+    
+    .user-email {
+        font-size: 12px;
+        opacity: 0.8;
+    }
+    
+    .google-drive-section {
+        display: none;
+        margin-bottom: 15px;
+    }
+    
+    .drive-backup-btn, .drive-restore-btn {
+        width: 100%;
+        margin-bottom: 8px;
+        padding: 10px 15px;
+        border: none;
+        border-radius: 8px;
+        background: rgba(255,255,255,0.2);
+        color: white;
+        border: 1px solid rgba(255,255,255,0.3);
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+    
+    .drive-backup-btn:hover, .drive-restore-btn:hover {
+        background: rgba(255,255,255,0.3);
+        transform: translateY(-1px);
+    }
+    
+    .logout-btn {
+        width: 100%;
+        padding: 8px 15px;
+        background: rgba(255,255,255,0.1);
+        color: white;
+        border: 1px solid rgba(255,255,255,0.3);
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: all 0.3s ease;
+    }
+    
+    .logout-btn:hover {
+        background: rgba(255,255,255,0.2);
+    }
+    
+    .sidebar input, .sidebar button { 
+        width: 100%; 
+        margin-bottom: 12px; 
+        padding: 12px 15px; 
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        transition: all 0.3s ease;
+    }
+    
+    .sidebar input {
+        background: rgba(255,255,255,0.2);
+        color: white;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.3);
+    }
+    
+    .sidebar input::placeholder {
+        color: rgba(255,255,255,0.8);
+    }
+    
+    .sidebar input:focus {
+        outline: none;
+        background: rgba(255,255,255,0.3);
+        border-color: rgba(255,255,255,0.5);
+    }
+    
+    .sidebar button {
+        background: rgba(255,255,255,0.2);
+        color: white;
+        border: 1px solid rgba(255,255,255,0.3);
+        cursor: pointer;
+        font-weight: 500;
+        backdrop-filter: blur(10px);
+    }
+    
+    .sidebar button:hover {
+        background: rgba(255,255,255,0.3);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    
+    .sidebar ul { 
+        list-style: none; 
+        padding: 0; 
+        margin-top: 25px;
+    }
+    
+    .sidebar li { 
+        padding: 12px 15px; 
+        cursor: pointer; 
+        border-radius: 8px;
+        margin-bottom: 8px;
+        background: rgba(255,255,255,0.1);
+        transition: all 0.3s ease;
+        border: 1px solid rgba(255,255,255,0.2);
+    }
+    
+    .sidebar li:hover { 
+        background: rgba(255,255,255,0.2);
+        transform: translateX(5px);
+    }
+    
+    .main { 
+        flex: 1; 
+        padding: 25px; 
+        background: white;
+        margin: 20px;
+        border-radius: 15px;
+        box-shadow: 0 5px 25px rgba(0,0,0,0.1);
+    }
+    
+    #selectedSupplierTitle {
+        font-size: 28px;
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 20px;
+        text-align: center;
+        padding-bottom: 15px;
+        border-bottom: 3px solid #667eea;
+    }
+    
+    .supplier-actions {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+    
+    .supplier-actions button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 25px;
+        cursor: pointer;
+        font-weight: 500;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .supplier-actions button:first-child {
+        background: linear-gradient(135deg, #4CAF50, #45a049);
+        color: white;
+    }
+    
+    .supplier-actions button:last-child {
+        background: linear-gradient(135deg, #f44336, #d32f2f);
+        color: white;
+    }
+    
+    .supplier-actions button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    
+    #itemForm {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 12px;
+        margin-bottom: 25px;
+        border: 1px solid #e9ecef;
+    }
+    
+    #itemForm input, #itemForm button {
+        margin: 8px;
+        padding: 12px 15px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+    
+    #itemForm input {
+        background: white;
+        transition: border-color 0.3s ease;
+    }
+    
+    #itemForm input:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    #itemForm button {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-weight: 500;
+        transition: all 0.3s ease;
+    }
+    
+    #itemForm button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+    }
+    
+    .tab-buttons { 
+        margin: 20px 0; 
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    
+    .tab-buttons button { 
+        padding: 12px 25px;
+        border: none;
+        border-radius: 25px;
+        cursor: pointer;
+        font-weight: 500;
+        transition: all 0.3s ease;
+        background: #e9ecef;
+        color: #495057;
+    }
+    
+    .tab-buttons button:hover {
+        background: #667eea;
+        color: white;
+        transform: translateY(-1px);
+    }
+    
+    .tab-buttons button[onclick*="undoLastAction"] {
+        background: linear-gradient(135deg, #ffc107, #ff8f00);
+        color: white;
+        margin-left: 15px;
+    }
+    
+    .filter-bar { 
+        margin-bottom: 20px; 
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        border: 1px solid #e9ecef;
+    }
+    
+    .filter-bar input, .filter-bar button { 
+        margin-right: 10px;
+        padding: 8px 15px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+    }
+    
+    .filter-bar button {
+        background: #667eea;
+        color: white;
+        border: none;
+        cursor: pointer;
+        transition: background 0.3s ease;
+    }
+    
+    .filter-bar button:hover {
+        background: #5a67d8;
+    }
+    
+    table { 
+        width: 100%; 
+        border-collapse: separate;
+        border-spacing: 0;
+        margin-top: 15px; 
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 3px 15px rgba(0,0,0,0.1);
+    }
+    
+    th, td { 
+        padding: 15px 10px; 
+        text-align: left;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    th { 
+        cursor: pointer; 
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 12px;
+        letter-spacing: 1px;
+        transition: background 0.3s ease;
+    }
+    
+    th:hover {
+        background: linear-gradient(135deg, #5a67d8, #6b46c1);
+    }
+    
+    tbody tr {
+        transition: all 0.3s ease;
+    }
+    
+    tbody tr:hover { 
+        background-color: #f8f9fa;
+        transform: scale(1.01);
+    }
+    
+    tbody tr:nth-child(even) {
+        background-color: #fafbfc;
+    }
+    
+    tfoot td { 
+        font-weight: bold; 
+        background: linear-gradient(135deg, #e9ecef, #f8f9fa);
+        color: #2c3e50;
+        border-top: 2px solid #667eea;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    
+    .action-buttons button { 
+        padding: 6px 12px;
+        border: none;
+        border-radius: 20px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 500;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .action-buttons button:nth-child(1) {
+        background: linear-gradient(135deg, #4CAF50, #45a049);
+        color: white;
+    }
+    
+    .action-buttons button:nth-child(2) {
+        background: linear-gradient(135deg, #2196F3, #1976D2);
+        color: white;
+    }
+    
+    .action-buttons button:nth-child(3) {
+        background: linear-gradient(135deg, #f44336, #d32f2f);
+        color: white;
+    }
+    
+    .action-buttons button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    
+    input.edit-cell { 
+        width: 95%; 
+        box-sizing: border-box;
+        border: 2px solid #667eea;
+        border-radius: 4px;
+        padding: 6px 10px;
+    }
+    
+    .loading {
+        opacity: 0.6;
+        pointer-events: none;
+    }
+    
+    .status-message {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 12px 20px;
+        border-radius: 8px;
+        color: white;
+        font-weight: 500;
+        z-index: 1000;
+        animation: slideIn 0.3s ease;
+    }
+    
+    .status-success {
+        background: linear-gradient(135deg, #4CAF50, #45a049);
+    }
+    
+    .status-error {
+        background: linear-gradient(135deg, #f44336, #d32f2f);
+    }
+    
+    .status-info {
+        background: linear-gradient(135deg, #2196F3, #1976D2);
+    }
+    
+    @keyframes slideIn {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+    
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        body {
+            flex-direction: column;
+        }
+        
+        .sidebar {
+            width: 100%;
+            padding: 15px;
+        }
+        
+        .main {
+            margin: 10px;
+            padding: 15px;
+        }
+        
+        .tab-buttons {
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .action-buttons {
+            justify-content: center;
+        }
+    }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <h3>Suppliers</h3>
+
+  <!-- Google Auth & Drive actions -->
+  <div id="googleArea">
+    <button id="googleLoginBtn" onclick="googleSignIn()">Login with Google</button>
+    <button id="googleLogoutBtn" onclick="googleSignOut()" style="display:none;">Logout</button>
+    <button id="driveBackupBtn" onclick="backupToDrive()" style="display:none;">Backup to Google Drive</button>
+    <button id="driveRestoreBtn" onclick="restoreFromDrive()" style="display:none;">Restore from Google Drive</button>
+    <div id="whoAmI" class="small-note" style="display:none;"></div>
+    
+  </div>
+
+  <!-- Local backup/restore -->
+  <div class="section-title">Local Backup</div>
+  <button onclick="backupData()">Backup</button>
+  <button onclick="document.getElementById('restoreFile').click()">Restore</button>
+  <input type="file" id="restoreFile" style="display:none" accept=".json" onchange="restoreData(event)">
+
+  <!-- Supplier controls -->
+  <div class="section-title">Manage Suppliers</div>
+  <input id="supplierName" placeholder="Supplier Name">
+  <button onclick="addSupplier()">Add Supplier</button>
+
+  <ul id="supplierList"></ul>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <h2 id="selectedSupplierTitle">Select a supplier</h2>
+
+  <div id="supplierActions" class="supplier-actions" style="display:none; margin-bottom:10px;">
+    <button onclick="renameSupplier()">✏ Rename</button>
+    <button onclick="deleteSupplier()">🗑 Delete</button>
+  </div>
+
+  <!-- Add item -->
+  <div id="itemForm" style="display:none; margin-bottom:10px;">
+    <input id="itemName" placeholder="Item Name">
+    <input id="itemPrice" placeholder="Price" type="number" step="any">
+    <input id="itemDescription" placeholder="Description (optional)">
+    <input id="itemDate" type="date">
+    <button onclick="addItem()">Add Item</button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tab-buttons">
+    <button onclick="showTab('remaining')">Remaining</button>
+    <button onclick="showTab('cleared')">Cleared</button>
+    <button onclick="showTab('returned')">Returned</button>
+    <button onclick="undoLastAction()" style="background:#ffcc00; margin-left:10px;">↩ Undo</button>
+  </div>
+
+  <!-- Filters + Table -->
+  <div id="filterContainer"></div>
+  <div id="tableContainer"></div>
+</div>
+
+<script>
+/* =========================
+   App State & Helpers
+   ========================= */
+let suppliers = {};
+let selectedSupplier = null;
+let currentTab = 'remaining';
+let currentFilterDate = '';
+let historyStack = [];
+let sortDirections = {};
+
+const SHEET_API_URL = ""; // optional Google Sheet sync webhook
+
+// Dates
+function todayDateISO(){const d=new Date();return d.toISOString().split("T")[0]}
+function formatDisplayDate(s){if(!s)return"";const [y,m,d]=s.split("-");return `${d}-${m}-${y}`}
+
+/* =========================
+   Persist
+   ========================= */
+async function saveData(){
+  localStorage.setItem('suppliersData', JSON.stringify(suppliers));
+  if(SHEET_API_URL){
+    try{
+      await fetch(SHEET_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},
+        body: JSON.stringify(
+          Object.entries(suppliers).flatMap(([supplier,lists]) =>
+            Object.entries(lists).flatMap(([status,items]) =>
+              items.map(i => ({supplier,status,
+                name:i.name,price:i.price,description:i.description||"",
+                date:i.date||"",clearingDate:i.clearingDate||"",returningDate:i.returningDate||""}))
+            )
+          )
+        )
+      });
+    }catch(e){console.warn("Sheet sync failed (ignored):",e)}
+  }
+}
+async function loadData(){
+  try{
+    if(SHEET_API_URL){
+      const r=await fetch(SHEET_API_URL);
+      if(r.ok){
+        const data=await r.json(); suppliers={};
+        data.forEach(row=>{
+          if(!suppliers[row.supplier]) suppliers[row.supplier]={remaining:[],cleared:[],returned:[]};
+          suppliers[row.supplier][row.status].push({
+            name:row.name,price:row.price,description:row.description||"",
+            date:row.date||"",clearingDate:row.clearingDate||"",returningDate:row.returningDate||""
+          });
+        });
+        localStorage.setItem('suppliersData', JSON.stringify(suppliers));
+        renderSuppliers(); return;
+      }
+    }
+    const stored=localStorage.getItem('suppliersData');
+    if(stored) suppliers=JSON.parse(stored);
+    renderSuppliers();
+  }catch(e){
+    console.error(e);
+    const stored=localStorage.getItem('suppliersData');
+    if(stored){suppliers=JSON.parse(stored);renderSuppliers();}
+  }
+}
+function pushHistory(){historyStack.push(JSON.stringify(suppliers)); if(historyStack.length>20)historyStack.shift();}
+function undoLastAction(){
+  if(!historyStack.length) return alert("No undo history.");
+  suppliers=JSON.parse(historyStack.pop());
+  saveData(); renderSuppliers();
+  if(selectedSupplier && suppliers[selectedSupplier]){ selectSupplier(selectedSupplier); showTab(currentTab); }
+  else{
+    selectedSupplier=null;
+    document.getElementById('selectedSupplierTitle').textContent="Select a supplier";
+    document.querySelector('.tab-buttons').style.display='none';
+    document.getElementById('supplierActions').style.display='none';
+    document.getElementById('itemForm').style.display='none';
+    document.getElementById('tableContainer').innerHTML='';
+  }
+}
+
+/* =========================
+   Supplier CRUD
+   ========================= */
+function addSupplier(){
+  const name=document.getElementById('supplierName').value.trim();
+  if(!name) return;
+  if(suppliers[name]) return alert("Supplier already exists.");
+  pushHistory();
+  suppliers[name]={remaining:[],cleared:[],returned:[]};
+  document.getElementById('supplierName').value='';
+  saveData(); renderSuppliers();
+}
+function renderSuppliers(){
+  const list=document.getElementById('supplierList'); list.innerHTML='';
+  Object.keys(suppliers).forEach(s=>{
+    const li=document.createElement('li'); li.textContent=s; li.onclick=()=>selectSupplier(s); list.appendChild(li);
+  });
+}
+function selectSupplier(s){
+  selectedSupplier=s;
+  document.getElementById('selectedSupplierTitle').textContent=s;
+  document.getElementById('supplierActions').style.display='block';
+  document.getElementById('itemForm').style.display='block';
+  document.querySelector('.tab-buttons').style.display='block';
+  showTab('remaining');
+}
+function renameSupplier(){
+  if(!selectedSupplier) return;
+  const n=prompt("Enter new name for supplier:", selectedSupplier);
+  if(n && n.trim() && !suppliers[n.trim()]){
+    pushHistory(); suppliers[n.trim()]=suppliers[selectedSupplier]; delete suppliers[selectedSupplier];
+    selectedSupplier=n.trim(); saveData(); renderSuppliers(); selectSupplier(selectedSupplier);
+  }
+}
+function deleteSupplier(){
+  if(!selectedSupplier) return;
+  if(!confirm(`Delete supplier "${selectedSupplier}" and all its data?`)) return;
+  pushHistory(); delete suppliers[selectedSupplier]; selectedSupplier=null;
+  document.getElementById('selectedSupplierTitle').textContent="Select a supplier";
+  document.getElementById('supplierActions').style.display='none';
+  document.getElementById('itemForm').style.display='none';
+  document.querySelector('.tab-buttons').style.display='none';
+  document.getElementById('tableContainer').innerHTML='';
+  saveData(); renderSuppliers();
+}
+
+/* =========================
+   Items
+   ========================= */
+function addItem(){
+  if(!selectedSupplier) return;
+  const name=document.getElementById('itemName').value.trim();
+  const price=document.getElementById('itemPrice').value.trim();
+  const description=document.getElementById('itemDescription').value.trim();
+  const date=document.getElementById('itemDate').value;
+  if(!name || price==='' || !date) return alert("Name, Price, Date required.");
+  pushHistory();
+  suppliers[selectedSupplier].remaining.push({name,price,description,date,clearingDate:"",returningDate:""});
+  saveData();
+  document.getElementById('itemName').value='';
+  document.getElementById('itemPrice').value='';
+  document.getElementById('itemDescription').value='';
+  document.getElementById('itemDate').value='';
+  showTab(currentTab);
+}
+function moveItem(supplier,from,to,index){
+  pushHistory();
+  const item=suppliers[supplier][from].splice(index,1)[0];
+  if(to==='cleared') item.clearingDate=todayDateISO();
+  if(to==='returned') item.returningDate=todayDateISO();
+  suppliers[supplier][to].push(item);
+  saveData(); showTab(currentTab);
+}
+function deleteItem(supplier,type,index){
+  pushHistory(); suppliers[supplier][type].splice(index,1); saveData(); showTab(currentTab);
+}
+
+/* =========================
+   Inline edit
+   ========================= */
+function editDescription(supplier,type,index,cell){
+  const val=suppliers[supplier][type][index].description||"";
+  cell.innerHTML=`<input type="text" class="edit-cell" value="${val.replace(/"/g,'&quot;')}">`;
+  const input=cell.querySelector('input'); input.focus();
+  input.onblur=()=>{suppliers[supplier][type][index].description=input.value.trim(); saveData(); showTab(currentTab);};
+  input.onkeydown=e=>{if(e.key==='Enter') input.blur();}
+}
+function editMainDate(supplier,type,index,cell){
+  const val=suppliers[supplier][type][index].date||"";
+  cell.innerHTML=`<input type="date" class="edit-cell" value="${val}">`;
+  const input=cell.querySelector('input'); input.focus(); try{input.showPicker&&input.showPicker();}catch(e){} input.click();
+  input.onblur=()=>{suppliers[supplier][type][index].date=input.value; saveData(); showTab(currentTab);};
+  input.onkeydown=e=>{if(e.key==='Enter') input.blur();}
+}
+
+/* =========================
+   Sort & Filter
+   ========================= */
+function sortTableByDate(field){
+  if(!selectedSupplier) return;
+  let dir=sortDirections[field]||1;
+  suppliers[selectedSupplier][currentTab].sort((a,b)=>{
+    const da=a[field]||"", db=b[field]||"";
+    return (da>db?1:da<db?-1:0)*dir;
+  });
+  sortDirections[field]=-dir; showTab(currentTab);
+}
+function generateFilterBar(type){
+  if(type==='cleared' || type==='returned'){
+    document.getElementById('filterContainer').innerHTML=
+    `<div class="filter-bar">
+      <input type="date" id="filterDate" value="${currentFilterDate}">
+      <button onclick="applyDateFilter()">Apply</button>
+      <button onclick="clearDateFilter()">All Time</button>
+    </div>`;
+  } else { document.getElementById('filterContainer').innerHTML=''; }
+}
+function applyDateFilter(){ currentFilterDate=document.getElementById('filterDate').value; showTab(currentTab); }
+function clearDateFilter(){ currentFilterDate=''; showTab(currentTab); }
+
+/* =========================
+   Table
+   ========================= */
+function generateTable(supplier,type){
+  if(!supplier){document.getElementById('tableContainer').innerHTML=''; return;}
+  let items=suppliers[supplier][type]||[];
+  if(type==='cleared' && currentFilterDate) items=items.filter(i=>i.clearingDate===currentFilterDate);
+  if(type==='returned' && currentFilterDate) items=items.filter(i=>i.returningDate===currentFilterDate);
+
+  let total=0;
+  let html=`<table><thead><tr>
+    <th>Name</th><th>Price</th><th>Description</th>
+    <th onclick="sortTableByDate('date')">Date (dd-mm-yyyy)</th>`;
+  if(type==='cleared') html+=`<th onclick="sortTableByDate('clearingDate')">Clearing Date</th>`;
+  if(type==='returned') html+=`<th onclick="sortTableByDate('returningDate')">Returning Date</th>`;
+  html+=`<th>Actions</th></tr></thead><tbody>`;
+
+  items.forEach((it,idx)=>{
+    const priceNum=parseFloat(it.price||0)||0; total+=priceNum;
+    html+=`<tr>
+      <td>${it.name||""}</td>
+      <td>${priceNum}</td>
+      <td onclick="editDescription('${supplier}','${type}',${idx}, this)" title="Click to edit description">
+        ${it.description?it.description.replace(/</g,"&lt;"):""}
+      </td>
+      <td onclick="editMainDate('${supplier}','${type}',${idx}, this)" title="Click to edit date">
+        ${formatDisplayDate(it.date)}
+      </td>`;
+    if(type==='cleared') html+=`<td>${formatDisplayDate(it.clearingDate)}</td>`;
+    if(type==='returned') html+=`<td>${formatDisplayDate(it.returningDate)}</td>`;
+    html+=`<td class="action-buttons">`;
+    if(type==='remaining'){
+      html+=`<button onclick="moveItem('${supplier}','remaining','cleared',${idx})">Cleared</button>`;
+      html+=`<button onclick="moveItem('${supplier}','remaining','returned',${idx})">Returned</button>`;
+    } else if(type==='cleared'){
+      html+=`<button onclick="moveItem('${supplier}','cleared','remaining',${idx})">Remaining</button>`;
+    } else if(type==='returned'){
+      html+=`<button onclick="moveItem('${supplier}','returned','remaining',${idx})">Remaining</button>`;
+    }
+    if(type==='remaining'){ html+=`<button onclick="deleteItem('${supplier}','${type}',${idx})">Delete</button>`; }
+    html+=`</td></tr>`;
+  });
+
+  const colspan = (type==='remaining'?4:5);
+  html+=`</tbody><tfoot><tr><td colspan="${colspan}">Total</td><td>${total}</td></tr></tfoot></table>`;
+  document.getElementById('tableContainer').innerHTML=html;
+}
+function showTab(type){
+  if(!selectedSupplier) return; currentTab=type; generateFilterBar(type); generateTable(selectedSupplier,type);
+}
+
+/* =========================
+   Local Backup
+   ========================= */
+function backupData(){
+  const blob=new Blob([JSON.stringify(suppliers,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download="suppliers_backup_local.json"; a.click(); URL.revokeObjectURL(url);
+}
+function restoreData(ev){
+  const f=ev.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(typeof data!=='object') throw new Error("Invalid JSON");
+      pushHistory(); suppliers=data; saveData(); renderSuppliers();
+      selectedSupplier=null;
+      document.getElementById('selectedSupplierTitle').textContent="Select a supplier";
+      document.getElementById('supplierActions').style.display='none';
+      document.getElementById('itemForm').style.display='none';
+      document.querySelector('.tab-buttons').style.display='none';
+      document.getElementById('tableContainer').innerHTML='';
+      alert("Local restore done.");
+    }catch(err){ alert("Invalid file."); }
+  };
+  r.readAsText(f);
+}
+
+/* =========================
+   Google OAuth + Drive (Persistent token)
+   ========================= */
+const GOOGLE_CLIENT_ID = "156498587869-s75q4hmrj0809iuf0gn56f58s8fja640.apps.googleusercontent.com";
+const OAUTH_SCOPES = "openid email profile https://www.googleapis.com/auth/drive.file";
+
+let gAccessToken=null, gTokenClient=null, tokenRefreshTimer=null, gUserEmail=null;
+
+function updateGoogleUI(){
+  const logged=!!gAccessToken;
+  document.getElementById('googleLoginBtn').style.display = logged?'none':'block';
+  document.getElementById('googleLogoutBtn').style.display = logged?'block':'none';
+  document.getElementById('driveBackupBtn').style.display = logged?'block':'none';
+  document.getElementById('driveRestoreBtn').style.display = logged?'block':'none';
+  const who=document.getElementById('whoAmI');
+  who.style.display = logged?'block':'none';
+  who.textContent = logged ? `Signed in as: ${gUserEmail||'...'}` : '';
+}
+
+// Save token in LocalStorage (with expiry)
+function setTokenAndSchedule(accessToken, expiresInSec){
+  gAccessToken = accessToken;
+  const expiresAt = Date.now() + (expiresInSec||3600)*1000;
+
+  // ⚠ For personal app only: store token to survive refresh
+  localStorage.setItem('googleAccessToken', gAccessToken);
+  localStorage.setItem('googleExpiresAt', String(expiresAt));
+  localStorage.setItem('googleGranted','1');
+
+  // schedule refresh ~5 min before expiry
+  const ms = Math.max(30_000, (expiresInSec? (expiresInSec-300):2700)*1000);
+  if(tokenRefreshTimer) clearTimeout(tokenRefreshTimer);
+  tokenRefreshTimer = setTimeout(silentRefresh, ms);
+}
+
+function ensureTokenClient(){
+  if(!gTokenClient){
+    gTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: OAUTH_SCOPES,
+      callback: async (resp)=>{
+        if(resp && resp.access_token){
+          setTokenAndSchedule(resp.access_token, resp.expires_in);
+          await fetchUserEmail();
+          updateGoogleUI();
+        }else{
+          alert("Login failed or cancelled.");
+        }
+      }
+    });
+  }
+}
+
+async function fetchUserEmail(){
+  try{
+    const u = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers:{Authorization:`Bearer ${gAccessToken}`}
+    }).then(r=>r.json());
+    gUserEmail = u.email || null;
+  }catch(e){ gUserEmail=null; }
+}
+
+function googleSignIn(){
+  ensureTokenClient();
+  gTokenClient.requestAccessToken({ prompt: 'consent' }); // explicit
+}
+
+function silentRefresh(){
+  ensureTokenClient();
+  gTokenClient.requestAccessToken({ prompt: '' });
+}
+
+function googleSignOut(){
+  if(!gAccessToken){
+    // still clear stored values if any
+    localStorage.removeItem('googleAccessToken');
+    localStorage.removeItem('googleExpiresAt');
+    localStorage.removeItem('googleGranted');
+    updateGoogleUI();
+    return;
+  }
+  google.accounts.oauth2.revoke(gAccessToken, ()=>{
+    gAccessToken=null; gUserEmail=null;
+    if(tokenRefreshTimer) clearTimeout(tokenRefreshTimer);
+    localStorage.removeItem('googleAccessToken');
+    localStorage.removeItem('googleExpiresAt');
+    localStorage.removeItem('googleGranted');
+    updateGoogleUI();
+    alert("Logged out.");
+  });
+}
+
+async function driveFetch(url,options={}){
+  if(!gAccessToken) throw new Error("Not logged in");
+  const headers=options.headers?{...options.headers}:{};
+  headers['Authorization']=`Bearer ${gAccessToken}`;
+  return fetch(url,{...options,headers});
+}
+async function findBackupFileId(){
+  const name='suppliers_backup.json';
+  const q=encodeURIComponent(`name='${name}' and trashed=false`);
+  const fields=encodeURIComponent('files(id,name,modifiedTime)');
+  const res=await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&orderBy=modifiedTime desc`);
+  const data=await res.json();
+  return (data.files && data.files.length)?data.files[0].id:null;
+}
+async function uploadJsonToDrive(jsonString){
+  const metadata={name:'suppliers_backup.json', mimeType:'application/json'};
+  const boundary='-------314159265358979323846';
+  const delimiter=`\r\n--${boundary}\r\n`;
+  const closeDelim=`\r\n--${boundary}--`;
+  const multipartBody =
+    delimiter+'Content-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+
+    delimiter+'Content-Type: application/json\r\n\r\n'+jsonString+closeDelim;
+
+  const existingId=await findBackupFileId();
+  const method=existingId?'PATCH':'POST';
+  const url=existingId
+    ?`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+    :`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+
+  const res=await driveFetch(url,{method,headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body:multipartBody});
+  if(!res.ok){throw new Error(`Drive upload failed: ${await res.text()}`)}
+}
+async function downloadJsonFromDrive(){
+  const id=await findBackupFileId();
+  if(!id) throw new Error("Backup file not found on Drive.");
+  const res=await driveFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`);
+  if(!res.ok) throw new Error(`Drive download failed: ${await res.text()}`);
+  return res.text();
+}
+async function backupToDrive(){
+  if(!gAccessToken) return alert("Please login first.");
+  try{ await uploadJsonToDrive(JSON.stringify(suppliers,null,2)); alert("Backup saved to Google Drive ✅"); }
+  catch(e){ console.error(e); alert("Drive backup failed. Check console."); }
+}
+async function restoreFromDrive(){
+  if(!gAccessToken) return alert("Please login first.");
+  try{
+    const text=await downloadJsonFromDrive(); const restored=JSON.parse(text);
+    if(typeof restored!=='object') throw new Error("Invalid JSON structure");
+    pushHistory(); suppliers=restored; await saveData(); renderSuppliers();
+    selectedSupplier=null;
+    document.getElementById('selectedSupplierTitle').textContent="Select a supplier";
+    document.getElementById('supplierActions').style.display='none';
+    document.getElementById('itemForm').style.display='none';
+    document.querySelector('.tab-buttons').style.display='none';
+    document.getElementById('tableContainer').innerHTML='';
+    alert("Restore completed from Google Drive ✅");
+  }catch(e){ console.error(e); alert("Drive restore failed. Check console."); }
+}
+
+/* =========================
+   Init (auto-login across refresh)
+   ========================= */
+window.addEventListener('load', async ()=>{
+  await loadData();
+
+  // 1) Try to reuse stored token if still valid
+  const storedToken = localStorage.getItem('googleAccessToken');
+  const storedExp = Number(localStorage.getItem('googleExpiresAt')||0);
+  const now = Date.now();
+
+  if(storedToken && storedExp && storedExp > now + 10_000){
+    // token is still valid → reuse without hitting Google
+    gAccessToken = storedToken;
+    // schedule silent refresh 5 min before expiry
+    const msLeft = storedExp - now - 300_000; // minus 5 min
+    if(tokenRefreshTimer) clearTimeout(tokenRefreshTimer);
+    tokenRefreshTimer = setTimeout(silentRefresh, Math.max(30_000, msLeft));
+    await fetchUserEmail();
+    updateGoogleUI();
+  } else {
+    // 2) If previously granted, try silent refresh (no popup)
+    const granted = localStorage.getItem('googleGranted')==='1';
+    ensureTokenClient();
+    if(granted){
+      silentRefresh();
+    } else {
+      updateGoogleUI();
+    }
+  }
+});
+</script>
+</body>
+</html>
